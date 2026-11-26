@@ -1,19 +1,25 @@
 import Avatar from '@/components/Avatar'
 import Encabezado from '@/components/Encabezado'
-import { formStyles } from '@/constants/formStyles'
-import { colors, radius, shadow } from '@/constants/theme'
+import { crearFormStyles } from '@/constants/formStyles'
+import { Colores, radius } from '@/constants/theme'
+import { useRecarga } from '@/lib/recarga'
+import { useColors, useEstilos } from '@/lib/tema'
 import { crearPagoService, getGastosService, getPagosService } from '@/services/gastos'
 import { getContextoService } from '@/services/hogar'
 import { Contexto, Gasto, Pago, Perfil } from '@/types'
 import { calcularSaldos } from '@/utils/calculos'
-import { formatCLP, formatFechaRelativa } from '@/utils/format'
-import { useFocusEffect } from 'expo-router'
+import { formatMonto, formatFechaRelativa } from '@/utils/format'
+import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useState } from 'react'
 import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
-// Saldos del usuario con cada miembro del hogar y registro de pagos
 const SaldosScreen = () => {
+    const colors = useColors()
+    const styles = useEstilos(crearEstilos)
+    const formStyles = useEstilos(crearFormStyles)
+    const router = useRouter()
+
     const [contexto, setContexto] = useState<Contexto | null>(null)
     const [gastos, setGastos] = useState<Gasto[]>([])
     const [pagos, setPagos] = useState<Pago[]>([])
@@ -37,6 +43,8 @@ const SaldosScreen = () => {
         getSaldos()
     }, [getSaldos]))
 
+    const recarga = useRecarga(getSaldos)
+
     if (loading) {
         return <View style={formStyles.centrado}>
             <ActivityIndicator size={'large'} color={colors.primary} />
@@ -56,12 +64,11 @@ const SaldosScreen = () => {
     const conDeuda = otros.filter((m) => (saldos[m.id] ?? 0) !== 0)
     const nombreDe = (id: string) => (id === userId ? 'Tú' : miembros.find((m) => m.id === id)?.name ?? 'Alguien')
 
-    // saldo > 0: el miembro me debe (registro que me pagó) · saldo < 0: yo le debo (registro mi pago)
     const saldar = (miembro: Perfil, saldo: number) => {
         const monto = Math.abs(saldo)
         const mensaje = saldo > 0
-            ? `¿${miembro.name} ya te transfirió ${formatCLP(monto)}?`
-            : `¿Ya le transferiste ${formatCLP(monto)} a ${miembro.name}?`
+            ? `¿${miembro.name} ya te transfirió ${formatMonto(monto)}?`
+            : `¿Ya le transferiste ${formatMonto(monto)} a ${miembro.name}?`
         Alert.alert('Saldar deuda', mensaje, [
             { text: 'Cancelar', style: 'cancel' },
             {
@@ -84,13 +91,13 @@ const SaldosScreen = () => {
 
     const recordar = (miembro: Perfil, monto: number) => {
         Share.share({
-            message: `¡Hola ${miembro.name}! Te recuerdo que tenemos pendientes ${formatCLP(monto)} de los gastos de ${hogar.name}. ¡Gracias!`,
+            message: `¡Hola ${miembro.name}! Te recuerdo que tenemos pendientes ${formatMonto(monto)} de los gastos de ${hogar.name}. ¡Gracias!`,
         })
     }
 
     return (
         <SafeAreaView style={{ flex: 1 }}>
-            <ScrollView contentContainerStyle={formStyles.contenido}>
+            <ScrollView contentContainerStyle={formStyles.contenido} refreshControl={recarga}>
                 <Encabezado title="Saldos y pagos" />
 
                 {conDeuda.length === 0 && <Text style={formStyles.vacio}>Están al día: nadie le debe a nadie</Text>}
@@ -107,7 +114,7 @@ const SaldosScreen = () => {
                                         {meDebe ? `${miembro.name} te debe` : `Le debes a ${miembro.name}`}
                                     </Text>
                                     <Text style={[styles.monto, { color: meDebe ? colors.success : colors.danger }]}>
-                                        {formatCLP(Math.abs(saldo))}
+                                        {formatMonto(Math.abs(saldo))}
                                     </Text>
                                 </View>
                             </View>
@@ -129,6 +136,12 @@ const SaldosScreen = () => {
                     )
                 })}
 
+                <Pressable
+                    onPress={() => router.push('/pago')}
+                    style={({ pressed }) => [formStyles.button, { marginTop: 20, opacity: pressed ? 0.7 : 1 }]}>
+                    <Text style={formStyles.buttonText}>Registrar pago o aporte</Text>
+                </Pressable>
+
                 <Text style={formStyles.subtitulo}>Historial de pagos</Text>
                 {pagos.length === 0 && <Text style={formStyles.vacio}>Aún no hay pagos registrados</Text>}
                 {pagos.map((pago) => (
@@ -137,7 +150,7 @@ const SaldosScreen = () => {
                             <Text style={styles.texto}>{nombreDe(pago.from_user)} → {nombreDe(pago.to_user)}</Text>
                             <Text style={styles.fecha}>{formatFechaRelativa(pago.date)}</Text>
                         </View>
-                        <Text style={styles.pagoMonto}>{formatCLP(pago.amount)}</Text>
+                        <Text style={styles.pagoMonto}>{formatMonto(pago.amount)}</Text>
                     </View>
                 ))}
             </ScrollView>
@@ -145,13 +158,13 @@ const SaldosScreen = () => {
     )
 }
 
-const styles = StyleSheet.create({
+const crearEstilos = (colors: Colores) => StyleSheet.create({
     tarjeta: {
         backgroundColor: colors.card,
         borderRadius: radius.lg,
         padding: 16,
         marginTop: 12,
-        ...shadow,
+        ...colors.sombra,
     },
     fila: {
         flexDirection: 'row',

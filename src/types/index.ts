@@ -5,15 +5,17 @@ export type Perfil = {
     name: string
     color: string
     monthly_budget: number
-    // solo vienen cuando el perfil se lee como miembro de un hogar
     role?: 'admin' | 'member'
     joined_at?: string
 }
+
+export type Moneda = 'CLP' | 'USD' | 'EUR' | 'MXN' | 'ARS' | 'PEN' | 'COP'
 
 export type Hogar = {
     id: string
     name: string
     invite_code: string
+    currency: Moneda
 }
 
 export type Contexto = {
@@ -52,6 +54,17 @@ export type Pago = {
     date: string
 }
 
+export type ModoCuenta = 'iguales' | 'porcentajes' | 'partes' | 'sueldo'
+
+export type PagoCuenta = {
+    id: string
+    bill_id: string
+    period: string
+    paid_by: string
+    amount: number
+    expense_id: string | null
+}
+
 export type Cuenta = {
     id: string
     household_id: string
@@ -59,22 +72,30 @@ export type Cuenta = {
     icon: string
     amount: number
     due_date: string
-    paid: boolean
+    due_day: number
+    split_mode: ModoCuenta | null
+    split_values: Record<string, string>
+    bill_payments: PagoCuenta[]
 }
+
+export type CuentaInput = Pick<Cuenta, 'name' | 'icon' | 'amount' | 'due_date' | 'due_day' | 'split_mode' | 'split_values'>
 
 export type Producto = {
     id: string
     household_id: string
     added_by: string
     name: string
-    quantity: string | null
+    quantity: number | null
+    unit: Unidad
     location: UbicacionKey
     expires_at: string | null
     type: TipoGasto
     created_at: string
 }
 
-export type ProductoInput = Pick<Producto, 'name' | 'quantity' | 'location' | 'expires_at' | 'type'>
+export type Unidad = 'un' | 'lt' | 'kg'
+
+export type ProductoInput = Pick<Producto, 'name' | 'quantity' | 'unit' | 'location' | 'expires_at' | 'type'>
 
 export type Compra = {
     id: string
@@ -85,6 +106,6 @@ export type Compra = {
     created_at: string
 }
 
-export type GastoInput = Pick<Gasto, 'household_id' | 'paid_by' | 'description' | 'category' | 'amount' | 'type'>
+export type GastoInput = Pick<Gasto, 'household_id' | 'paid_by' | 'description' | 'category' | 'amount' | 'type'> & { date?: string }
 
 export type DivisionInput = Pick<Division, 'user_id' | 'amount'>

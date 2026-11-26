@@ -1,4 +1,5 @@
-import { colors, radius } from '@/constants/theme'
+import { Colores, radius } from '@/constants/theme'
+import { useColors, useEstilos } from '@/lib/tema'
 import { Producto } from '@/types'
 import { colorVencimiento, textoVencimiento } from '@/utils/format'
 import { StyleSheet, Text, View } from 'react-native'
@@ -7,8 +8,9 @@ type Props = {
     productos: Producto[]
 }
 
-// Fila con los 3 productos más próximos a vencer
 const PorVencer = ({ productos }: Props) => {
+    const colors = useColors()
+    const styles = useEstilos(crearEstilos)
     if (productos.length === 0) {
         return <Text style={styles.vacio}>Nada por vencer esta semana</Text>
     }
@@ -16,7 +18,7 @@ const PorVencer = ({ productos }: Props) => {
     return (
         <View style={styles.fila}>
             {productos.slice(0, 3).map((producto) => {
-                const color = colorVencimiento(producto.expires_at!)
+                const color = colorVencimiento(producto.expires_at!, colors)
                 return (
                     <View key={producto.id} style={[styles.tarjeta, { backgroundColor: color.fondo }]}>
                         <View style={[styles.punto, { backgroundColor: color.texto }]} />
@@ -29,7 +31,7 @@ const PorVencer = ({ productos }: Props) => {
     )
 }
 
-const styles = StyleSheet.create({
+const crearEstilos = (colors: Colores) => StyleSheet.create({
     fila: {
         flexDirection: 'row',
         gap: 8,

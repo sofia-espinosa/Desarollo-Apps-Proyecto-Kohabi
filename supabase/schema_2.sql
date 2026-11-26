@@ -1,18 +1,11 @@
--- Kohabi · segunda parte del esquema
--- Ejecutar una vez en Supabase > SQL Editor, después de schema.sql (no borra datos).
--- Agrega: código de invitación del hogar, unirse por código, lista de compras
--- y permisos para registrar gastos pagados por otro miembro y pagos recibidos.
+--CÓDIGO DE INVITACIÓN
 
--- ============ CÓDIGO DE INVITACIÓN ============
-
--- 6 caracteres, distinto para cada hogar (también se genera para los que ya existen)
 alter table households
   add column invite_code text not null default upper(substr(md5(random()::text), 1, 6));
 alter table households
   add constraint households_invite_code_key unique (invite_code);
 
--- Unirse con el código: quien todavía no es miembro no puede leer la tabla households,
--- por eso se hace con una función security definer
+--Unirse con el código
 create function join_household(code text) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare
@@ -32,7 +25,7 @@ $$;
 revoke execute on function join_household(text) from public, anon;
 grant execute on function join_household(text) to authenticated;
 
--- ============ LISTA DE COMPRAS ============
+--LISTA DE COMPRAS
 
 create table shopping_items (
   id uuid primary key default gen_random_uuid(),
@@ -49,9 +42,8 @@ grant select, insert, update, delete on shopping_items to authenticated;
 create policy "lista de compras del hogar" on shopping_items for all to authenticated
   using (is_member(household_id)) with check (is_member(household_id));
 
--- ============ PERMISOS ============
+--PERMISOS
 
--- Un gasto común lo puede registrar cualquier miembro, aunque lo haya pagado otro
 drop policy "crear gastos" on expenses;
 create policy "crear gastos" on expenses for insert to authenticated
   with check (
@@ -63,7 +55,6 @@ drop policy "crear divisiones" on expense_splits;
 create policy "crear divisiones" on expense_splits for insert to authenticated
   with check (exists (select 1 from expenses e where e.id = expense_id));
 
--- Un pago lo puede registrar quien lo hizo o quien lo recibió
 drop policy "registrar pagos" on payments;
 create policy "registrar pagos" on payments for insert to authenticated
   with check (is_member(household_id) and (from_user = auth.uid() or to_user = auth.uid()));

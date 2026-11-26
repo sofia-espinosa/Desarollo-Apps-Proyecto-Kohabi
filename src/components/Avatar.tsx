@@ -1,4 +1,5 @@
-import { colors } from '@/constants/theme'
+import { Colores } from '@/constants/theme'
+import { useColors, useEstilos } from '@/lib/tema'
 import { StyleSheet, Text, View } from 'react-native'
 
 type Props = {
@@ -8,16 +9,17 @@ type Props = {
     textColor?: string
 }
 
-// Círculo con la inicial y el color del miembro
-const Avatar = ({ name, color = colors.primary, size = 28, textColor = colors.white }: Props) => {
+const Avatar = ({ name, color, size = 28, textColor }: Props) => {
+    const colors = useColors()
+    const styles = useEstilos(crearEstilos)
     return (
-        <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: color }]}>
-            <Text style={[styles.inicial, { fontSize: size * 0.42, color: textColor }]}>{name.charAt(0).toUpperCase()}</Text>
+        <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: color ?? colors.primary }]}>
+            <Text style={[styles.inicial, { fontSize: size * 0.42, color: textColor ?? colors.white }]}>{name.charAt(0).toUpperCase()}</Text>
         </View>
     )
 }
 
-const styles = StyleSheet.create({
+const crearEstilos = (colors: Colores) => StyleSheet.create({
     avatar: {
         alignItems: 'center',
         justifyContent: 'center',

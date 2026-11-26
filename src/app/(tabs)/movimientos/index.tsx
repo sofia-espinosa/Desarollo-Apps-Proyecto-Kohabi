@@ -1,11 +1,14 @@
 import Avatar from '@/components/Avatar'
-import { formStyles } from '@/constants/formStyles'
-import { categorias, colors, radius, shadow } from '@/constants/theme'
+import SinConexion from '@/components/SinConexion'
+import { crearFormStyles } from '@/constants/formStyles'
+import { categorias, Colores, radius } from '@/constants/theme'
+import { useRecarga } from '@/lib/recarga'
+import { useColors, useEstilos } from '@/lib/tema'
 import { getGastosService } from '@/services/gastos'
 import { getContextoService } from '@/services/hogar'
 import { Contexto, Gasto } from '@/types'
 import { miParte } from '@/utils/calculos'
-import { formatCLP, formatDia } from '@/utils/format'
+import { formatMonto, formatDia } from '@/utils/format'
 import { Ionicons } from '@expo/vector-icons'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useState } from 'react'
@@ -21,6 +24,9 @@ const filtros: { key: Filtro, label: string }[] = [
 ]
 
 const MovimientosScreen = () => {
+    const colors = useColors()
+    const styles = useEstilos(crearEstilos)
+    const formStyles = useEstilos(crearFormStyles)
     const router = useRouter()
 
     const [contexto, setContexto] = useState<Contexto | null>(null)
@@ -30,19 +36,22 @@ const MovimientosScreen = () => {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
 
-    useFocusEffect(useCallback(() => {
-        async function getGastos() {
-            try {
-                setContexto(await getContextoService())
-                setList(await getGastosService())
-                setError('')
-            } catch (e: any) {
-                setError(e.message ?? 'No pudimos cargar los movimientos')
-            }
-            setLoading(false)
+    const getGastos = useCallback(async () => {
+        try {
+            setContexto(await getContextoService())
+            setList(await getGastosService())
+            setError('')
+        } catch (e: any) {
+            setError(e.message ?? 'No pudimos cargar los movimientos')
         }
+        setLoading(false)
+    }, [])
+
+    useFocusEffect(useCallback(() => {
         getGastos()
-    }, []))
+    }, [getGastos]))
+
+    const recarga = useRecarga(getGastos)
 
     if (loading) {
         return <View style={formStyles.centrado}>
@@ -55,7 +64,6 @@ const MovimientosScreen = () => {
         (filtro === 'todos' || g.type === filtro) &&
         (texto === '' || g.description.toLowerCase().includes(texto)))
 
-    // una sección por día (la lista ya viene ordenada por fecha)
     const secciones: { title: string, data: Gasto[] }[] = []
     for (const gasto of visibles) {
         const dia = formatDia(gasto.date)
@@ -75,10 +83,12 @@ const MovimientosScreen = () => {
                 contentContainerStyle={formStyles.contenido}
                 showsVerticalScrollIndicator={false}
                 stickySectionHeadersEnabled={false}
+                refreshControl={recarga}
                 keyboardShouldPersistTaps="handled"
                 ListHeaderComponent={
                     <View>
                         <Text style={styles.titulo}>Movimientos</Text>
+                        <SinConexion />
 
                         <View style={styles.buscador}>
                             <Ionicons name="search-outline" size={18} color={colors.textMuted} />
@@ -131,9 +141,9 @@ const MovimientosScreen = () => {
                                 </View>
                             </View>
                             <View style={{ alignItems: 'flex-end' }}>
-                                <Text style={styles.monto}>{formatCLP(item.amount)}</Text>
+                                <Text style={styles.monto}>{formatMonto(item.amount)}</Text>
                                 {comun && contexto !== null && (
-                                    <Text style={styles.detalle}>Tu parte {formatCLP(miParte(item, contexto.userId))}</Text>
+                                    <Text style={styles.detalle}>Tu parte {formatMonto(miParte(item, contexto.userId))}</Text>
                                 )}
                             </View>
                         </Pressable>
@@ -145,7 +155,7 @@ const MovimientosScreen = () => {
     )
 }
 
-const styles = StyleSheet.create({
+const crearEstilos = (colors: Colores) => StyleSheet.create({
     titulo: {
         fontSize: 24,
         fontWeight: '700',
@@ -183,7 +193,7 @@ const styles = StyleSheet.create({
         borderRadius: radius.md,
         padding: 12,
         marginBottom: 8,
-        ...shadow,
+        ...colors.sombra,
     },
     icono: {
         width: 38,

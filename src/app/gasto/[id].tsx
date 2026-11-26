@@ -1,20 +1,23 @@
 import Avatar from '@/components/Avatar'
 import Chip from '@/components/Chip'
 import Encabezado from '@/components/Encabezado'
-import { formStyles } from '@/constants/formStyles'
-import { categorias, colors, radius } from '@/constants/theme'
+import { crearFormStyles } from '@/constants/formStyles'
+import { categorias, Colores, radius } from '@/constants/theme'
+import { useColors, useEstilos } from '@/lib/tema'
 import { borrarGastoService, getGastoService } from '@/services/gastos'
 import { getContextoService } from '@/services/hogar'
 import { Contexto, Gasto } from '@/types'
-import { formatCLP, formatDia } from '@/utils/format'
+import { formatMonto, formatDia } from '@/utils/format'
 import { Ionicons } from '@expo/vector-icons'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
-// Detalle de un gasto: quién pagó y cuánto le toca a cada persona
 const GastoDetalleScreen = () => {
+    const colors = useColors()
+    const styles = useEstilos(crearEstilos)
+    const formStyles = useEstilos(crearFormStyles)
     const router = useRouter()
     const { id } = useLocalSearchParams<{ id: string }>()
 
@@ -81,7 +84,7 @@ const GastoDetalleScreen = () => {
                         <Ionicons name={categoria.icon} size={24} color={colors.primary} />
                     </View>
                     <Text style={styles.descripcion}>{gasto.description}</Text>
-                    <Text style={styles.monto}>{formatCLP(gasto.amount)}</Text>
+                    <Text style={styles.monto}>{formatMonto(gasto.amount)}</Text>
                     <Text style={styles.detalle}>{categoria.label} · {formatDia(gasto.date)}</Text>
                     <Chip
                         label={comun ? 'Común' : 'Personal'}
@@ -96,7 +99,7 @@ const GastoDetalleScreen = () => {
                             <View style={styles.fila}>
                                 <Avatar name={pagador?.name ?? '?'} color={pagador?.color} />
                                 <Text style={styles.nombre}>{pagador?.name ?? 'Alguien'}</Text>
-                                <Text style={styles.parte}>{formatCLP(gasto.amount)}</Text>
+                                <Text style={styles.parte}>{formatMonto(gasto.amount)}</Text>
                             </View>
                         </View>
 
@@ -108,7 +111,7 @@ const GastoDetalleScreen = () => {
                                     <View key={division.user_id} style={styles.fila}>
                                         <Avatar name={miembro?.name ?? '?'} color={miembro?.color} />
                                         <Text style={styles.nombre}>{miembro?.name ?? 'Alguien'}</Text>
-                                        <Text style={styles.parte}>{formatCLP(division.amount)}</Text>
+                                        <Text style={styles.parte}>{formatMonto(division.amount)}</Text>
                                     </View>
                                 )
                             })}
@@ -116,7 +119,6 @@ const GastoDetalleScreen = () => {
                     </>
                 )}
 
-                {/* solo quien pagó puede eliminarlo */}
                 {gasto.paid_by === contexto.userId && (
                     <Pressable
                         onPress={eliminar}
@@ -130,7 +132,7 @@ const GastoDetalleScreen = () => {
     )
 }
 
-const styles = StyleSheet.create({
+const crearEstilos = (colors: Colores) => StyleSheet.create({
     resumen: {
         alignItems: 'center',
         gap: 6,

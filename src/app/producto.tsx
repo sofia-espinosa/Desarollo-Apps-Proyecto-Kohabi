@@ -1,23 +1,29 @@
-import { colors, radius, UbicacionKey, ubicaciones } from '@/constants/theme'
+import { Colores, radius, ubicaciones, UbicacionKey } from '@/constants/theme'
+import { useColors, useEstilos } from '@/lib/tema'
 import { crearProductoService, editarProductoService, getProductoService } from '@/services/despensa'
 import { getContextoService } from '@/services/hogar'
-import { TipoGasto } from '@/types'
-import { diasRestantes, toFechaISO } from '@/utils/format'
+import { TipoGasto, Unidad } from '@/types'
+import { diasRestantes, formatCantidad, toFechaISO, unidades } from '@/utils/format'
 import { Ionicons } from '@expo/vector-icons'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
-// Formulario para crear un producto de la despensa, o editarlo si llega un id
+const aCantidad = (texto: string) => parseFloat(texto.replace(',', '.'))
+
 const ProductoScreen = () => {
+    const colors = useColors()
+    const styles = useEstilos(crearEstilos)
     const router = useRouter()
     const { id } = useLocalSearchParams<{ id?: string }>()
 
     const [name, setName] = useState('')
     const [quantity, setQuantity] = useState('')
+    const [unit, setUnit] = useState<Unidad>('un')
+    const [eligiendoUnidad, setEligiendoUnidad] = useState(false)
     const [location, setLocation] = useState<UbicacionKey>('alacena')
-    const [dias, setDias] = useState('') // días que faltan para que venza (vacío = sin vencimiento)
+    const [dias, setDias] = useState('')
     const [type, setType] = useState<TipoGasto>('common')
     const [loading, setLoading] = useState(id !== undefined)
     const [guardando, setGuardando] = useState(false)
@@ -28,7 +34,8 @@ const ProductoScreen = () => {
             try {
                 const producto = await getProductoService(id)
                 setName(producto.name)
-                setQuantity(producto.quantity ?? '')
+                setQuantity(producto.quantity !== null ? formatCantidad(producto.quantity) : '')
+                setUnit(producto.unit)
                 setLocation(producto.location)
                 setType(producto.type)
                 if (producto.expires_at !== null) {
@@ -43,9 +50,23 @@ const ProductoScreen = () => {
         getProducto()
     }, [id, router])
 
+    //Cantidad
+    const paso = unit === 'un' ? 1 : 0.5
+
+    const sumar = (signo: number) => {
+        const actual = quantity.trim() === '' ? 0 : aCantidad(quantity) || 0
+        const nueva = Math.max(Math.round((actual + signo * paso) * 100) / 100, 0)
+        setQuantity(nueva > 0 ? formatCantidad(nueva) : '')
+    }
+
     const guardar = async () => {
         if (name.trim() === '') {
             alert('Escribe el nombre del producto')
+            return
+        }
+        const cantidad = aCantidad(quantity)
+        if (quantity.trim() !== '' && (isNaN(cantidad) || cantidad <= 0)) {
+            alert('La cantidad debe ser mayor a 0. Si se acabó, usa "Se acabó" en la despensa.')
             return
         }
         const numeroDias = parseInt(dias, 10)
@@ -62,7 +83,8 @@ const ProductoScreen = () => {
         }
         const producto = {
             name: name.trim(),
-            quantity: quantity.trim() === '' ? null : quantity.trim(),
+            quantity: quantity.trim() === '' ? null : cantidad,
+            unit,
             location,
             expires_at,
             type,
@@ -113,13 +135,49 @@ const ProductoScreen = () => {
                     />
 
                     <Text style={styles.etiqueta}>Cantidad</Text>
-                    <TextInput
-                        placeholder='1 litro'
-                        placeholderTextColor={colors.textMuted}
-                        value={quantity}
-                        onChangeText={setQuantity}
-                        style={styles.input}
-                    />
+                    <View style={styles.cantidad}>
+                        <TextInput
+                            placeholder='0'
+                            placeholderTextColor={colors.textMuted}
+                            value={quantity}
+                            onChangeText={(texto) => setQuantity(texto.replace(/[^0-9.,]/g, ''))}
+                            keyboardType='decimal-pad'
+                            style={[styles.input, { flex: 1 }]}
+                        />
+                        <Pressable
+                            onPress={() => setEligiendoUnidad(!eligiendoUnidad)}
+                            style={[styles.input, styles.unidad]}>
+                            <Text style={styles.unidadTexto}>{unit}</Text>
+                            <Ionicons name={eligiendoUnidad ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textMuted} />
+                        </Pressable>
+                        <Pressable
+                            onPress={() => sumar(-1)}
+                            style={({ pressed }) => [styles.paso, { opacity: pressed ? 0.7 : 1 }]}
+                            accessibilityLabel="Restar">
+                            <Ionicons name="remove" size={20} color={colors.primary} />
+                        </Pressable>
+                        <Pressable
+                            onPress={() => sumar(1)}
+                            style={({ pressed }) => [styles.paso, { opacity: pressed ? 0.7 : 1 }]}
+                            accessibilityLabel="Sumar">
+                            <Ionicons name="add" size={20} color={colors.primary} />
+                        </Pressable>
+                    </View>
+                    {eligiendoUnidad && (
+                        <View style={[styles.opciones, { marginTop: 8 }]}>
+                            {unidades.map((u) => (
+                                <Pressable
+                                    key={u}
+                                    onPress={() => {
+                                        setUnit(u)
+                                        setEligiendoUnidad(false)
+                                    }}
+                                    style={[styles.opcion, unit === u && styles.opcionActiva]}>
+                                    <Text style={[styles.opcionTexto, unit === u && styles.opcionTextoActivo]}>{u}</Text>
+                                </Pressable>
+                            ))}
+                        </View>
+                    )}
 
                     <Text style={styles.etiqueta}>¿Dónde se guarda?</Text>
                     <View style={styles.opciones}>
@@ -173,7 +231,7 @@ const ProductoScreen = () => {
     )
 }
 
-const styles = StyleSheet.create({
+const crearEstilos = (colors: Colores) => StyleSheet.create({
     centrado: {
         flex: 1,
         justifyContent: 'center',
@@ -209,6 +267,30 @@ const styles = StyleSheet.create({
         paddingHorizontal: 12,
         paddingVertical: 12,
         color: colors.text,
+    },
+    cantidad: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    unidad: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        minWidth: 64,
+        justifyContent: 'center',
+    },
+    unidadTexto: {
+        color: colors.text,
+        fontWeight: '600',
+    },
+    paso: {
+        width: 44,
+        height: 44,
+        borderRadius: radius.md,
+        backgroundColor: colors.primarySoft,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     opciones: {
         flexDirection: 'row',

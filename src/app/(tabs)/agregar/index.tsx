@@ -1,4 +1,5 @@
-import { colors, IconName, radius, shadow } from '@/constants/theme'
+import { Colores, IconName, radius } from '@/constants/theme'
+import { useColors, useEstilos } from '@/lib/tema'
 import { getContextoService } from '@/services/hogar'
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
@@ -16,6 +17,8 @@ type Opcion = {
 }
 
 const AgregarScreen = () => {
+    const colors = useColors()
+    const styles = useEstilos(crearEstilos)
     const router = useRouter()
 
     const [hogar, setHogar] = useState('')
@@ -41,17 +44,17 @@ const AgregarScreen = () => {
             titulo: 'Lista de compras',
             detalle: 'Lo que falta en la casa',
             icon: 'list-outline',
-            color: '#5B8DEF',
-            fondo: '#E8EFFD',
+            color: colors.blue,
+            fondo: colors.blueSoft,
             onPress: () => router.push('/compras'),
         },
         {
             titulo: 'Pago o aporte',
             detalle: 'Registra una transferencia',
             icon: 'swap-horizontal-outline',
-            color: '#9B7EDE',
-            fondo: '#EFEAFB',
-            onPress: () => router.push('/saldos'),
+            color: colors.purple,
+            fondo: colors.purpleSoft,
+            onPress: () => router.push('/pago'),
         },
     ]
 
@@ -98,7 +101,7 @@ const AgregarScreen = () => {
     )
 }
 
-const styles = StyleSheet.create({
+const crearEstilos = (colors: Colores) => StyleSheet.create({
     contenido: {
         padding: 16,
         paddingBottom: 32,
@@ -161,7 +164,7 @@ const styles = StyleSheet.create({
         backgroundColor: colors.card,
         borderRadius: radius.lg,
         padding: 16,
-        ...shadow,
+        ...colors.sombra,
     },
     tarjetaIcono: {
         width: 40,

@@ -1,8 +1,7 @@
 import { StyleSheet } from 'react-native'
-import { colors, radius } from './theme'
+import { Colores, radius } from './theme'
 
-// Estilos que comparten los formularios y pantallas secundarias
-export const formStyles = StyleSheet.create({
+export const crearFormStyles = (colors: Colores) => StyleSheet.create({
     centrado: {
         flex: 1,
         justifyContent: 'center',

@@ -1,10 +1,15 @@
 import Avatar from '@/components/Avatar'
 import VistaHogar from '@/components/home/VistaHogar'
 import VistaMisGastos from '@/components/home/VistaMisGastos'
-import { colors, radius } from '@/constants/theme'
+import SinConexion from '@/components/SinConexion'
+import { Colores, radius } from '@/constants/theme'
+import { useRecarga } from '@/lib/recarga'
+import { programarRecordatorios } from '@/lib/recordatorios'
+import { useColors, useEstilos } from '@/lib/tema'
+import { getCuentasService } from '@/services/cuentas'
 import { getDespensaService } from '@/services/despensa'
 import { getGastosService, getPagosService } from '@/services/gastos'
-import { getContextoService, getCuentasService } from '@/services/hogar'
+import { getContextoService } from '@/services/hogar'
 import { Contexto, Cuenta, Gasto, Pago, Producto } from '@/types'
 import { Ionicons } from '@expo/vector-icons'
 import { useFocusEffect, useRouter } from 'expo-router'
@@ -15,6 +20,8 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 type Vista = 'hogar' | 'personal'
 
 const HomeScreen = () => {
+    const colors = useColors()
+    const styles = useEstilos(crearEstilos)
     const router = useRouter()
 
     const [vista, setVista] = useState<Vista>('hogar')
@@ -26,38 +33,40 @@ const HomeScreen = () => {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
 
-    // se vuelve a cargar cada vez que se entra a la pestaña
-    useFocusEffect(useCallback(() => {
-        async function cargar() {
-            try {
-                const ctx = await getContextoService()
-                if (ctx === null) {
-                    router.replace('/')
-                    return
-                }
-                setContexto(ctx)
-                setGastos(await getGastosService())
-                if (ctx.hogar !== null) {
-                    const [listaPagos, listaCuentas, listaProductos] = await Promise.all([
-                        getPagosService(ctx.hogar.id),
-                        getCuentasService(ctx.hogar.id),
-                        getDespensaService(ctx.hogar.id),
-                    ])
-                    setPagos(listaPagos)
-                    setCuentas(listaCuentas)
-                    setProductos(listaProductos)
-                } else {
-                    // sin hogar solo existe la vista personal
-                    setVista('personal')
-                }
-                setError('')
-            } catch (e: any) {
-                setError(e.message ?? 'No pudimos cargar tus datos')
+    const cargar = useCallback(async () => {
+        try {
+            const ctx = await getContextoService()
+            if (ctx === null) {
+                router.replace('/')
+                return
             }
-            setLoading(false)
+            setContexto(ctx)
+            setGastos(await getGastosService())
+            if (ctx.hogar !== null) {
+                const [listaPagos, listaCuentas, listaProductos] = await Promise.all([
+                    getPagosService(ctx.hogar.id),
+                    getCuentasService(ctx.hogar.id),
+                    getDespensaService(ctx.hogar.id),
+                ])
+                setPagos(listaPagos)
+                setCuentas(listaCuentas)
+                setProductos(listaProductos)
+                programarRecordatorios(listaProductos, listaCuentas)
+            } else {
+                setVista('personal')
+            }
+            setError('')
+        } catch (e: any) {
+            setError(e.message ?? 'No pudimos cargar tus datos')
         }
+        setLoading(false)
+    }, [router])
+
+    useFocusEffect(useCallback(() => {
         cargar()
-    }, [router]))
+    }, [cargar]))
+
+    const recarga = useRecarga(cargar)
 
     if (loading) {
         return <View style={styles.centrado}>
@@ -75,7 +84,7 @@ const HomeScreen = () => {
 
     return (
         <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-            <ScrollView contentContainerStyle={styles.contenido} showsVerticalScrollIndicator={false}>
+            <ScrollView contentContainerStyle={styles.contenido} showsVerticalScrollIndicator={false} refreshControl={recarga}>
                 <View style={styles.encabezado}>
                     <View style={{ flex: 1 }}>
                         <Text style={styles.saludo}>Hola, {contexto.perfil.name}</Text>
@@ -84,7 +93,13 @@ const HomeScreen = () => {
                             <Text style={styles.hogarNombre}>{contexto.hogar?.name ?? 'Sin hogar'}</Text>
                         </View>
                     </View>
-                    <Avatar name={contexto.perfil.name} color={colors.primarySoft} size={40} textColor={colors.primary} />
+                    <Pressable
+                        onPress={() => router.push('/perfil')}
+                        hitSlop={8}
+                        accessibilityLabel="Mi perfil"
+                        style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+                        <Avatar name={contexto.perfil.name} color={colors.primarySoft} size={40} textColor={colors.primary} />
+                    </Pressable>
                 </View>
 
                 {tieneHogar && (
@@ -102,6 +117,7 @@ const HomeScreen = () => {
                     </View>
                 )}
 
+                <SinConexion />
                 {error !== '' && <Text style={styles.error}>{error}</Text>}
 
                 {vista === 'hogar' && tieneHogar
@@ -112,7 +128,7 @@ const HomeScreen = () => {
     )
 }
 
-const styles = StyleSheet.create({
+const crearEstilos = (colors: Colores) => StyleSheet.create({
     centrado: {
         flex: 1,
         justifyContent: 'center',

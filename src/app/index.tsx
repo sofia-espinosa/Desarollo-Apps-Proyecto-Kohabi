@@ -1,7 +1,7 @@
-import { colors, radius, shadow } from '@/constants/theme'
+import { Colores, radius } from '@/constants/theme'
 import { supabase } from '@/lib/supabase'
-import { signIn } from '@/services'
-import { proximamente } from '@/utils/format'
+import { useColors, useEstilos } from '@/lib/tema'
+import { signIn, signInGoogle } from '@/services'
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
@@ -10,6 +10,8 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 const LoginScreen = () => {
+    const colors = useColors()
+    const styles = useEstilos(crearEstilos)
     const router = useRouter()
 
     const [email, setEmail] = useState('')
@@ -17,19 +19,18 @@ const LoginScreen = () => {
     const [verPassword, setVerPassword] = useState(false)
     const [loading, setLoading] = useState(true)
     const [enviando, setEnviando] = useState(false)
+    const [conGoogle, setConGoogle] = useState(false)
 
     useEffect(() => {
         async function verificaUser() {
-            //accediendo al async storage
-            const respuesta = await supabase.auth.getUser()
-            if (respuesta.data.user !== null) {
+            const respuesta = await supabase.auth.getSession()
+            if (respuesta.data.session !== null) {
                 router.replace('/(tabs)/home')
             }
             setLoading(false)
         }
         verificaUser()
-
-    }, [])
+    }, [router])
 
     if (loading) {
         return <View style={styles.cargando}>
@@ -47,6 +48,18 @@ const LoginScreen = () => {
         } else {
             alert('Credenciales invalidas')
         }
+    }
+
+    const iniciarConGoogle = async () => {
+        setConGoogle(true)
+        try {
+            if (await signInGoogle()) {
+                router.replace('/(tabs)/home')
+            }
+        } catch (e: any) {
+            alert(e.message ?? 'No pudimos iniciar sesión con Google')
+        }
+        setConGoogle(false)
     }
 
     return (
@@ -97,7 +110,9 @@ const LoginScreen = () => {
                         </Pressable>
                     </View>
 
-                    <Pressable onPress={proximamente} style={styles.olvidaste}>
+                    <Pressable
+                        onPress={() => router.push({ pathname: '/recuperar', params: { email: email.trim() } })}
+                        style={styles.olvidaste}>
                         <Text style={styles.link}>¿Olvidaste tu contraseña?</Text>
                     </Pressable>
 
@@ -113,10 +128,15 @@ const LoginScreen = () => {
                     <Text style={styles.separador}>o</Text>
 
                     <Pressable
-                        onPress={proximamente}
-                        style={({ pressed }) => [styles.google, { opacity: pressed ? 0.7 : 1 }]} >
-                        <Ionicons name="logo-google" size={20} color="#4285F4" />
-                        <Text style={styles.googleText}>Continuar con Google</Text>
+                        onPress={iniciarConGoogle}
+                        disabled={conGoogle}
+                        style={({ pressed }) => [styles.google, { opacity: pressed || conGoogle ? 0.7 : 1 }]} >
+                        {conGoogle
+                            ? <ActivityIndicator color={colors.primary} />
+                            : <>
+                                <Ionicons name="logo-google" size={20} color="#4285F4" />
+                                <Text style={styles.googleText}>Continuar con Google</Text>
+                            </>}
                     </Pressable>
                 </View>
 
@@ -131,7 +151,7 @@ const LoginScreen = () => {
     )
 }
 
-const styles = StyleSheet.create({
+const crearEstilos = (colors: Colores) => StyleSheet.create({
     cargando: {
         flex: 1,
         justifyContent: 'center',
@@ -161,7 +181,7 @@ const styles = StyleSheet.create({
         marginHorizontal: 20,
         marginTop: -32,
         padding: 24,
-        ...shadow,
+        ...colors.sombra,
     },
     titulo: {
         fontSize: 24,

@@ -1,4 +1,5 @@
-import { colors } from '@/constants/theme'
+import { Colores } from '@/constants/theme'
+import { useColors, useEstilos } from '@/lib/tema'
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
@@ -7,8 +8,9 @@ type Props = {
     title: string
 }
 
-// Título con flecha para volver, para las pantallas que se abren sobre las pestañas
 const Encabezado = ({ title }: Props) => {
+    const colors = useColors()
+    const styles = useEstilos(crearEstilos)
     const router = useRouter()
 
     return (
@@ -21,7 +23,7 @@ const Encabezado = ({ title }: Props) => {
     )
 }
 
-const styles = StyleSheet.create({
+const crearEstilos = (colors: Colores) => StyleSheet.create({
     encabezado: {
         flexDirection: 'row',
         alignItems: 'center',

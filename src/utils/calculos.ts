@@ -1,15 +1,14 @@
 import { CategoriaKey } from '@/constants/theme'
 import { Cuenta, Gasto, Pago, Producto } from '@/types'
-import { diasRestantes } from './format'
+import { diasRestantes, parseFecha, toFechaISO } from './format'
 
-// Lo que le corresponde al usuario de un gasto
+//Gastos y saldos
 export const miParte = (gasto: Gasto, userId: string) => {
     if (gasto.type === 'personal') return gasto.paid_by === userId ? gasto.amount : 0
     const division = gasto.expense_splits.find((d) => d.user_id === userId)
     return division ? division.amount : 0
 }
 
-// Saldo con cada miembro: positivo = me debe, negativo = le debo
 export const calcularSaldos = (gastos: Gasto[], pagos: Pago[], userId: string) => {
     const saldos: Record<string, number> = {}
     for (const pago of pagos) {
@@ -55,12 +54,29 @@ export const resumenMes = (gastos: Gasto[], userId: string) => {
 
 export type EstadoCuenta = 'pagada' | 'pendiente' | 'vencida'
 
-export const estadoCuenta = (cuenta: Cuenta): EstadoCuenta => {
-    if (cuenta.paid) return 'pagada'
-    return diasRestantes(cuenta.due_date) < 0 ? 'vencida' : 'pendiente'
+//Cuentas fijas mensuales
+export const fechaDelMes = (cuenta: Cuenta) => {
+    const inicio = parseFecha(cuenta.due_date)
+    const hoy = new Date()
+    const ultimoDia = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate()
+    const fecha = new Date(hoy.getFullYear(), hoy.getMonth(), Math.min(cuenta.due_day ?? inicio.getDate(), ultimoDia))
+    return inicio > fecha ? inicio : fecha
 }
 
-// Productos que vencen dentro de una semana, primero los más urgentes
+export const periodoCuenta = (cuenta: Cuenta) => {
+    const fecha = fechaDelMes(cuenta)
+    return toFechaISO(new Date(fecha.getFullYear(), fecha.getMonth(), 1))
+}
+
+export const pagoDelMes = (cuenta: Cuenta) =>
+    cuenta.bill_payments.find((pago) => pago.period === periodoCuenta(cuenta))
+
+export const estadoCuenta = (cuenta: Cuenta): EstadoCuenta => {
+    if (pagoDelMes(cuenta) !== undefined) return 'pagada'
+    return diasRestantes(toFechaISO(fechaDelMes(cuenta))) < 0 ? 'vencida' : 'pendiente'
+}
+
+//Despensa
 export const porVencer = (productos: Producto[]) =>
     productos
         .filter((p) => p.expires_at !== null && diasRestantes(p.expires_at) <= 7)

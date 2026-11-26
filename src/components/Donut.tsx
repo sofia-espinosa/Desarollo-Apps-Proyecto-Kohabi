@@ -1,4 +1,5 @@
-import { colors } from '@/constants/theme'
+import { Colores } from '@/constants/theme'
+import { useColors, useEstilos } from '@/lib/tema'
 import { StyleSheet, Text, View } from 'react-native'
 import Svg, { Circle } from 'react-native-svg'
 
@@ -10,13 +11,13 @@ type Props = {
     grosor?: number
 }
 
-// Gráfico de dona: cada tramo es un círculo que dibuja solo su parte del borde
 const Donut = ({ data, label, total, size = 110, grosor = 16 }: Props) => {
+    const colors = useColors()
+    const styles = useEstilos(crearEstilos)
     const radio = (size - grosor) / 2
     const perimetro = 2 * Math.PI * radio
     const suma = data.reduce((acumulado, tramo) => acumulado + tramo.value, 0)
 
-    // cada tramo parte donde terminó el anterior
     const tramos = data.map((tramo, index) => {
         const anteriores = data.slice(0, index).reduce((acumulado, t) => acumulado + t.value, 0)
         return {
@@ -52,7 +53,7 @@ const Donut = ({ data, label, total, size = 110, grosor = 16 }: Props) => {
     )
 }
 
-const styles = StyleSheet.create({
+const crearEstilos = (colors: Colores) => StyleSheet.create({
     centro: {
         position: 'absolute',
         top: 0,

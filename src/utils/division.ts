@@ -1,12 +1,13 @@
-import { DivisionInput } from '@/types'
+import { Cuenta, DivisionInput, ModoCuenta } from '@/types'
 
-export type ModoDivision = 'iguales' | 'porcentajes' | 'exactos' | 'partes'
+export type ModoDivision = 'iguales' | 'porcentajes' | 'exactos' | 'partes' | 'sueldo'
 
 export const modosDivision: { key: ModoDivision, label: string }[] = [
     { key: 'iguales', label: 'Partes iguales' },
     { key: 'porcentajes', label: 'Porcentajes' },
     { key: 'exactos', label: 'Montos exactos' },
     { key: 'partes', label: 'Por partes' },
+    { key: 'sueldo', label: 'Según sueldo' },
 ]
 
 type Resultado = {
@@ -19,9 +20,6 @@ const numero = (texto: string | undefined) => {
     return isNaN(valor) || valor < 0 ? 0 : valor
 }
 
-// Reparte un monto entre los miembros según el modo elegido.
-// valores: lo que se escribió para cada miembro (porcentaje, monto o cantidad de partes).
-// Los pesos que sobran por redondeo se le suman a quien pagó.
 export const dividirGasto = (
     monto: number,
     modo: ModoDivision,
@@ -36,6 +34,9 @@ export const dividirGasto = (
 
     if (modo === 'iguales') {
         pesos = ids.map(() => 1)
+    }
+    if (modo === 'sueldo' && pesos.some((peso) => peso === 0)) {
+        return { divisiones: [], error: 'Falta que algunos miembros registren su sueldo en su perfil' }
     }
     const suma = pesos.reduce((a, b) => a + b, 0)
 
@@ -55,10 +56,31 @@ export const dividirGasto = (
         amount: Math.floor((monto * pesos[index]) / suma),
     }))
 
-    // ajuste del redondeo
     const sobrante = monto - divisiones.reduce((a, d) => a + d.amount, 0)
     const ajuste = divisiones.find((d) => d.user_id === pagador && d.amount > 0) ?? divisiones.find((d) => d.amount > 0)
     if (ajuste) ajuste.amount += sobrante
 
     return { divisiones: divisiones.filter((d) => d.amount > 0), error }
+}
+
+//Cuentas fijas
+export const modosCuenta: { key: ModoCuenta, label: string }[] = [
+    { key: 'iguales', label: 'Partes iguales' },
+    { key: 'porcentajes', label: 'Porcentajes' },
+    { key: 'partes', label: 'Por partes' },
+    { key: 'sueldo', label: 'Según sueldo' },
+]
+
+export const dividirCuenta = (
+    cuenta: Cuenta,
+    monto: number,
+    miembros: string[],
+    pagador: string,
+    proporciones: Record<string, string>,
+): Resultado => {
+    if (cuenta.split_mode === null) return { divisiones: [], error: '' }
+    const ids = Object.keys(cuenta.split_values).filter((id) => miembros.includes(id))
+    if (ids.length === 0) return { divisiones: [], error: 'Ninguno de los miembros de esta cuenta sigue en el hogar' }
+    const valores = cuenta.split_mode === 'sueldo' ? proporciones : cuenta.split_values
+    return dividirGasto(monto, cuenta.split_mode, ids, valores, pagador)
 }

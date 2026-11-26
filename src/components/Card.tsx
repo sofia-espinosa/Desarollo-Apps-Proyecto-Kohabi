@@ -1,4 +1,5 @@
-import { colors, radius, shadow } from '@/constants/theme'
+import { Colores, radius } from '@/constants/theme'
+import { useEstilos } from '@/lib/tema'
 import { ReactNode } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
@@ -9,8 +10,8 @@ type Props = {
     children: ReactNode
 }
 
-// Tarjeta blanca con título y un link opcional a la derecha ("Ver todas")
 const Card = ({ title, action, onAction, children }: Props) => {
+    const styles = useEstilos(crearEstilos)
     return (
         <View style={styles.card}>
             <View style={styles.header}>
@@ -26,12 +27,12 @@ const Card = ({ title, action, onAction, children }: Props) => {
     )
 }
 
-const styles = StyleSheet.create({
+const crearEstilos = (colors: Colores) => StyleSheet.create({
     card: {
         backgroundColor: colors.card,
         borderRadius: radius.lg,
         padding: 16,
-        ...shadow,
+        ...colors.sombra,
     },
     header: {
         flexDirection: 'row',

@@ -1,6 +1,6 @@
 import Encabezado from '@/components/Encabezado'
-import { formStyles } from '@/constants/formStyles'
-import { colors } from '@/constants/theme'
+import { crearFormStyles } from '@/constants/formStyles'
+import { useColors, useEstilos } from '@/lib/tema'
 import { signUp } from '@/services'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
@@ -8,6 +8,8 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 const RegistroScreen = () => {
+    const colors = useColors()
+    const formStyles = useEstilos(crearFormStyles)
     const router = useRouter()
 
     const [name, setName] = useState('')
@@ -31,7 +33,6 @@ const RegistroScreen = () => {
             if (data.session !== null) {
                 router.replace('/(tabs)/home')
             } else {
-                // el proyecto de Supabase pide confirmar el correo antes de entrar
                 alert('Te enviamos un correo para confirmar tu cuenta. Confírmala y luego inicia sesión.')
                 router.back()
             }

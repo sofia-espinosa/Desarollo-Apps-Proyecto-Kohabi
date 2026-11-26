@@ -2,10 +2,11 @@ import Avatar from '@/components/Avatar'
 import Card from '@/components/Card'
 import Chip from '@/components/Chip'
 import PorVencer from '@/components/PorVencer'
-import { colors, IconName, radius } from '@/constants/theme'
+import { Colores, estadosCuenta, IconName, radius } from '@/constants/theme'
+import { useColors, useEstilos } from '@/lib/tema'
 import { Contexto, Cuenta, Gasto, Pago, Producto } from '@/types'
-import { calcularSaldos, estadoCuenta, porVencer } from '@/utils/calculos'
-import { formatCLP, formatDiaMes, formatFechaRelativa } from '@/utils/format'
+import { calcularSaldos, estadoCuenta, fechaDelMes, porVencer } from '@/utils/calculos'
+import { formatMonto, formatDiaMes, formatFechaRelativa, toFechaISO } from '@/utils/format'
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
@@ -18,42 +19,37 @@ type Props = {
     productos: Producto[]
 }
 
-const estados = {
-    pagada: { label: 'Pagada', color: colors.success, background: colors.successSoft },
-    pendiente: { label: 'Pendiente', color: colors.warning, background: colors.warningSoft },
-    vencida: { label: 'Vencida', color: colors.danger, background: colors.dangerSoft },
-}
-
-// "Camila", "Camila y Matías", "Camila, Matías y Pepito"
 const unirNombres = (nombres: string[]) => {
     if (nombres.length <= 1) return nombres.join('')
     return `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
 }
 
 const VistaHogar = ({ contexto, gastos, pagos, cuentas, productos }: Props) => {
+    const colors = useColors()
+    const styles = useEstilos(crearEstilos)
     const router = useRouter()
     const { userId, miembros } = contexto
 
     const buscarMiembro = (id: string) => miembros.find((m) => m.id === id)
     const nombreDe = (id: string) => buscarMiembro(id)?.name ?? 'Alguien'
 
-    // Balance: suma de los saldos con cada miembro
+    //Balance
     const saldos = calcularSaldos(gastos, pagos, userId)
     const balance = Object.values(saldos).reduce((suma, saldo) => suma + saldo, 0)
     const involucrados = Object.keys(saldos).filter((id) => saldos[id] !== 0).map(nombreDe)
 
     let tituloBalance = 'Están al día'
-    if (balance > 0) tituloBalance = `Te deben ${formatCLP(balance)}`
-    if (balance < 0) tituloBalance = `Debes ${formatCLP(-balance)}`
+    if (balance > 0) tituloBalance = `Te deben ${formatMonto(balance)}`
+    if (balance < 0) tituloBalance = `Debes ${formatMonto(-balance)}`
 
-    // Actividad: últimos gastos comunes, pagos y productos agregados
+    //Actividad reciente
     const actividad = [
         ...gastos.filter((g) => g.type === 'common').map((g) => ({
             id: g.id,
             autor: g.paid_by,
             texto: g.paid_by === userId ? `Agregaste ${g.description}` : `${nombreDe(g.paid_by)} agregó ${g.description}`,
             fecha: g.date,
-            monto: formatCLP(g.amount),
+            monto: formatMonto(g.amount),
         })),
         ...pagos.map((p) => ({
             id: p.id,
@@ -64,7 +60,7 @@ const VistaHogar = ({ contexto, gastos, pagos, cuentas, productos }: Props) => {
                     ? `${nombreDe(p.from_user)} te pagó`
                     : `${nombreDe(p.from_user)} le pagó a ${nombreDe(p.to_user)}`,
             fecha: p.date,
-            monto: formatCLP(p.amount),
+            monto: formatMonto(p.amount),
         })),
         ...productos.map((p) => ({
             id: p.id,
@@ -87,20 +83,15 @@ const VistaHogar = ({ contexto, gastos, pagos, cuentas, productos }: Props) => {
                         {involucrados.length > 0 ? `Entre ${unirNombres(involucrados)}` : 'Sin deudas pendientes'}
                     </Text>
                 </View>
-                <View style={styles.balanceBotones}>
-                    <Pressable onPress={() => router.push('/saldos')} style={({ pressed }) => [styles.botonClaro, { opacity: pressed ? 0.7 : 1 }]}>
-                        <Text style={styles.botonClaroTexto}>Ver saldos</Text>
-                    </Pressable>
-                    <Pressable onPress={() => router.push('/saldos')} style={({ pressed }) => [styles.botonBorde, { opacity: pressed ? 0.7 : 1 }]}>
-                        <Text style={styles.botonBordeTexto}>Saldar</Text>
-                    </Pressable>
-                </View>
+                <Pressable onPress={() => router.push('/saldos')} style={({ pressed }) => [styles.botonClaro, { opacity: pressed ? 0.7 : 1 }]}>
+                    <Text style={styles.botonClaroTexto}>Ver saldos</Text>
+                </Pressable>
             </View>
 
             <Card title="Cuentas del mes" action="Ver todas" onAction={() => router.push('/cuentas')}>
                 {cuentas.length === 0 && <Text style={styles.vacio}>No hay cuentas registradas</Text>}
                 {cuentas.map((cuenta) => {
-                    const estado = estados[estadoCuenta(cuenta)]
+                    const estado = estadosCuenta(colors)[estadoCuenta(cuenta)]
                     return (
                         <View key={cuenta.id} style={styles.fila}>
                             <View style={styles.icono}>
@@ -108,7 +99,7 @@ const VistaHogar = ({ contexto, gastos, pagos, cuentas, productos }: Props) => {
                             </View>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.filaTitulo}>{cuenta.name}</Text>
-                                <Text style={styles.filaDetalle}>{formatDiaMes(cuenta.due_date)} · {formatCLP(cuenta.amount)}</Text>
+                                <Text style={styles.filaDetalle}>{formatDiaMes(toFechaISO(fechaDelMes(cuenta)))} · {formatMonto(cuenta.amount)}</Text>
                             </View>
                             <Chip label={estado.label} color={estado.color} background={estado.background} />
                         </View>
@@ -137,7 +128,7 @@ const VistaHogar = ({ contexto, gastos, pagos, cuentas, productos }: Props) => {
     )
 }
 
-const styles = StyleSheet.create({
+const crearEstilos = (colors: Colores) => StyleSheet.create({
     contenedor: {
         gap: 12,
     },
@@ -165,9 +156,6 @@ const styles = StyleSheet.create({
         fontSize: 12,
         opacity: 0.85,
     },
-    balanceBotones: {
-        gap: 8,
-    },
     botonClaro: {
         backgroundColor: colors.white,
         borderRadius: radius.sm,
@@ -177,19 +165,6 @@ const styles = StyleSheet.create({
     },
     botonClaroTexto: {
         color: colors.primary,
-        fontWeight: '600',
-        fontSize: 12,
-    },
-    botonBorde: {
-        borderWidth: 1,
-        borderColor: colors.white,
-        borderRadius: radius.sm,
-        paddingVertical: 6,
-        paddingHorizontal: 12,
-        alignItems: 'center',
-    },
-    botonBordeTexto: {
-        color: colors.white,
         fontWeight: '600',
         fontSize: 12,
     },

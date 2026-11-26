@@ -1,8 +1,9 @@
+import { conCache } from "@/lib/cache";
 import { supabase } from "@/lib/supabase";
 import { Producto, ProductoInput } from "@/types";
 
-// READ — productos de la despensa del hogar
-export const getDespensaService = async (household_id: string) => {
+//Despensa
+export const getDespensaService = async (household_id: string) => conCache(`despensa:${household_id}`, async () => {
   const { data, error } = await supabase
     .from('pantry_items')
     .select('*')
@@ -10,9 +11,8 @@ export const getDespensaService = async (household_id: string) => {
     .order('created_at', { ascending: false });
   if (error) throw error;
   return data as Producto[];
-};
+});
 
-// READ — un producto por id
 export const getProductoService = async (id: string) => {
   const { data, error } = await supabase
     .from('pantry_items')
@@ -23,7 +23,6 @@ export const getProductoService = async (id: string) => {
   return data as Producto;
 };
 
-// CREATE — insertar
 export const crearProductoService = async (household_id: string, added_by: string, producto: ProductoInput) => {
   const { error } = await supabase
     .from('pantry_items')
@@ -31,7 +30,13 @@ export const crearProductoService = async (household_id: string, added_by: strin
   if (error) throw error;
 };
 
-// UPDATE — editar por id
+export const crearProductosService = async (household_id: string, added_by: string, productos: ProductoInput[]) => {
+  const { error } = await supabase
+    .from('pantry_items')
+    .insert(productos.map((producto) => ({ ...producto, household_id, added_by })));
+  if (error) throw error;
+};
+
 export const editarProductoService = async (id: string, producto: ProductoInput) => {
   const { error } = await supabase
     .from('pantry_items')
@@ -40,7 +45,6 @@ export const editarProductoService = async (id: string, producto: ProductoInput)
   if (error) throw error;
 };
 
-// DELETE — borrar por id
 export const borrarProductoService = async (id: string) => {
   const { error } = await supabase
     .from('pantry_items')

@@ -36,8 +36,17 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-example
-
 # generated native folders
 /ios
 /android
+
+ins.txt
+
+# documentos del ramo
+*.pdf
+
+# graphify
+graphify-out/
+
+# configuración local de Claude Code
+.claude/

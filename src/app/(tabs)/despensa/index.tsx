@@ -1,13 +1,16 @@
 import Avatar from '@/components/Avatar'
 import Chip from '@/components/Chip'
 import PorVencer from '@/components/PorVencer'
-import { colors, radius, shadow, UbicacionKey, ubicaciones } from '@/constants/theme'
+import SinConexion from '@/components/SinConexion'
+import { Colores, radius, ubicaciones, UbicacionKey } from '@/constants/theme'
+import { useRecarga } from '@/lib/recarga'
+import { useColors, useEstilos } from '@/lib/tema'
 import { crearCompraService } from '@/services/compras'
 import { borrarProductoService, getDespensaService } from '@/services/despensa'
 import { getContextoService } from '@/services/hogar'
 import { Contexto, Producto } from '@/types'
 import { porVencer } from '@/utils/calculos'
-import { formatDiaMes, textoVencimiento } from '@/utils/format'
+import { formatCantidad, formatDiaMes, textoVencimiento } from '@/utils/format'
 import { Ionicons } from '@expo/vector-icons'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useState } from 'react'
@@ -15,19 +18,48 @@ import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, StyleSheet, 
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 type Filtro = 'todo' | UbicacionKey
+type Orden = 'vencimiento' | 'nombre' | 'recientes' | 'ubicacion'
 
 const filtros: { key: Filtro, label: string }[] = [
     { key: 'todo', label: 'Todo' },
     ...(Object.keys(ubicaciones) as UbicacionKey[]).map((key) => ({ key, label: ubicaciones[key].label })),
 ]
 
+const ordenes: { key: Orden, label: string }[] = [
+    { key: 'vencimiento', label: 'Vencimiento' },
+    { key: 'nombre', label: 'A-Z' },
+    { key: 'recientes', label: 'Recientes' },
+    { key: 'ubicacion', label: 'Ubicación' },
+]
+
+//Orden
+const porVencimiento = (a: Producto, b: Producto) => {
+    if (a.expires_at === b.expires_at) return a.name.localeCompare(b.name, 'es')
+    if (a.expires_at === null) return 1
+    if (b.expires_at === null) return -1
+    return a.expires_at.localeCompare(b.expires_at)
+}
+
+const lugares = Object.keys(ubicaciones) as UbicacionKey[]
+
+const comparar: Record<Orden, (a: Producto, b: Producto) => number> = {
+    vencimiento: porVencimiento,
+    nombre: (a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }),
+    recientes: (a, b) => b.created_at.localeCompare(a.created_at),
+    ubicacion: (a, b) => lugares.indexOf(a.location) - lugares.indexOf(b.location) || porVencimiento(a, b),
+}
+
 const DespensaScreen = () => {
+    const colors = useColors()
+    const styles = useEstilos(crearEstilos)
     const router = useRouter()
 
     const [contexto, setContexto] = useState<Contexto | null>(null)
     const [list, setList] = useState<Producto[]>([])
     const [filtro, setFiltro] = useState<Filtro>('todo')
-    const [abierto, setAbierto] = useState<string | null>(null) // producto que muestra sus acciones
+    const [orden, setOrden] = useState<Orden>('vencimiento')
+    const [eligiendoOrden, setEligiendoOrden] = useState(false)
+    const [abierto, setAbierto] = useState<string | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
 
@@ -45,17 +77,17 @@ const DespensaScreen = () => {
         setLoading(false)
     }, [])
 
-    // se vuelve a cargar al entrar a la pestaña (por ejemplo, después de agregar un producto)
     useFocusEffect(useCallback(() => {
         getProductos()
     }, [getProductos]))
+
+    const recarga = useRecarga(getProductos)
 
     const seAcabo = async (producto: Producto) => {
         try {
             await borrarProductoService(producto.id)
             setAbierto(null)
             getProductos()
-            // al acabarse se ofrece dejarlo anotado en la lista de compras
             Alert.alert('Se acabó', `¿Agregar ${producto.name} a la lista de compras?`, [
                 { text: 'No', style: 'cancel' },
                 {
@@ -80,7 +112,8 @@ const DespensaScreen = () => {
         </View>
     }
 
-    const visibles = filtro === 'todo' ? list : list.filter((p) => p.location === filtro)
+    const visibles = [...(filtro === 'todo' ? list : list.filter((p) => p.location === filtro))]
+        .sort(comparar[orden])
     const pronto = porVencer(visibles)
     const sinHogar = contexto === null || contexto.hogar === null
 
@@ -88,7 +121,7 @@ const DespensaScreen = () => {
         const vence = producto.expires_at === null
             ? 'Sin vencimiento'
             : `${textoVencimiento(producto.expires_at)} · ${formatDiaMes(producto.expires_at)}`
-        return producto.quantity ? `${producto.quantity} · ${vence}` : vence
+        return producto.quantity !== null ? `${formatCantidad(producto.quantity)} ${producto.unit} · ${vence}` : vence
     }
 
     return (
@@ -98,6 +131,7 @@ const DespensaScreen = () => {
                 keyExtractor={(item) => item.id}
                 contentContainerStyle={styles.contenido}
                 showsVerticalScrollIndicator={false}
+                refreshControl={recarga}
                 ListHeaderComponent={
                     <View>
                         <View style={styles.encabezado}>
@@ -106,6 +140,7 @@ const DespensaScreen = () => {
                                 <Ionicons name="list-outline" size={24} color={colors.text} />
                             </Pressable>
                         </View>
+                        <SinConexion />
 
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filtros}>
                             {filtros.map((f) => (
@@ -128,7 +163,31 @@ const DespensaScreen = () => {
 
                         <View style={styles.seccion}>
                             <Text style={styles.subtitulo}>En tu despensa</Text>
+                            <Pressable
+                                onPress={() => setEligiendoOrden(!eligiendoOrden)}
+                                hitSlop={8}
+                                style={styles.ordenBoton}
+                                accessibilityLabel="Ordenar">
+                                <Ionicons name="swap-vertical" size={14} color={colors.primary} />
+                                <Text style={styles.ordenTexto}>{ordenes.find((o) => o.key === orden)?.label}</Text>
+                                <Ionicons name={eligiendoOrden ? 'chevron-up' : 'chevron-down'} size={14} color={colors.primary} />
+                            </Pressable>
                         </View>
+                        {eligiendoOrden && (
+                            <View style={styles.ordenes}>
+                                {ordenes.map((o) => (
+                                    <Pressable
+                                        key={o.key}
+                                        onPress={() => {
+                                            setOrden(o.key)
+                                            setEligiendoOrden(false)
+                                        }}
+                                        style={[styles.filtro, orden === o.key && styles.filtroActivo]}>
+                                        <Text style={[styles.filtroTexto, orden === o.key && styles.filtroTextoActivo]}>{o.label}</Text>
+                                    </Pressable>
+                                ))}
+                            </View>
+                        )}
                     </View>
                 }
                 renderItem={({ item }) => {
@@ -178,7 +237,7 @@ const DespensaScreen = () => {
                         {sinHogar ? 'Aún no perteneces a un hogar' : 'No hay productos aquí todavía'}
                     </Text>
                 )}
-                ListFooterComponent={sinHogar ? null : (
+                ListFooterComponent={sinHogar ? undefined : (
                     <Pressable
                         onPress={() => router.push('/producto')}
                         style={({ pressed }) => [styles.agregar, { opacity: pressed ? 0.85 : 1 }]}>
@@ -197,7 +256,7 @@ const DespensaScreen = () => {
     )
 }
 
-const styles = StyleSheet.create({
+const crearEstilos = (colors: Colores) => StyleSheet.create({
     centrado: {
         flex: 1,
         justifyContent: 'center',
@@ -251,6 +310,22 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         color: colors.text,
     },
+    ordenBoton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    ordenTexto: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: colors.primary,
+    },
+    ordenes: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+        marginBottom: 12,
+    },
     contador: {
         fontSize: 12,
         color: colors.textMuted,
@@ -265,7 +340,7 @@ const styles = StyleSheet.create({
         backgroundColor: colors.card,
         borderRadius: radius.md,
         padding: 12,
-        ...shadow,
+        ...colors.sombra,
     },
     icono: {
         width: 40,

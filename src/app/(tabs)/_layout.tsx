@@ -1,16 +1,17 @@
-// app/(tabs)/_layout.tsx
-import { colors } from '@/constants/theme';
+import { Colores } from '@/constants/theme'
+import { useColors, useEstilos } from '@/lib/tema'
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs, usePathname, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 export default function TabsLayout() {
+    const colors = useColors()
+    const styles = useEstilos(crearEstilos)
 
     const router = useRouter()
     const pathname = usePathname()
     const enAgregar = pathname.startsWith('/agregar')
 
-    // El botón central abre "Agregar"; si ya está abierto, se convierte en una X para cerrar
     const alternarAgregar = () => {
         if (enAgregar) {
             router.back()
@@ -34,7 +35,7 @@ export default function TabsLayout() {
                 options={{
                     title: 'Inicio',
                     tabBarIcon: ({ color, size }) => (
-                        <Ionicons name="home-outline" size={size} color={color} />
+                        <Ionicons name="home-outline" size={size} color={color as string} />
                     ),
                 }}
             />
@@ -43,7 +44,7 @@ export default function TabsLayout() {
                 options={{
                     title: 'Movimientos',
                     tabBarIcon: ({ color, size }) => (
-                        <Ionicons name="receipt-outline" size={size} color={color} />
+                        <Ionicons name="receipt-outline" size={size} color={color as string} />
                     ),
                 }}
             />
@@ -69,7 +70,7 @@ export default function TabsLayout() {
                 options={{
                     title: 'Despensa',
                     tabBarIcon: ({ color, size }) => (
-                        <Ionicons name="basket-outline" size={size} color={color} />
+                        <Ionicons name="basket-outline" size={size} color={color as string} />
                     ),
                 }}
             />
@@ -78,17 +79,15 @@ export default function TabsLayout() {
                 options={{
                     title: 'Hogar',
                     tabBarIcon: ({ color, size }) => (
-                        <Ionicons name="people-outline" size={size} color={color} />
+                        <Ionicons name="people-outline" size={size} color={color as string} />
                     ),
                 }}
             />
-            {/* Demo de clases: sigue existiendo como ruta, pero sin botón en la barra */}
-            <Tabs.Screen name="tasks/index" options={{ href: null }} />
         </Tabs>
     );
 }
 
-const styles = StyleSheet.create({
+const crearEstilos = (colors: Colores) => StyleSheet.create({
     tabBar: {
         backgroundColor: colors.card,
         borderTopColor: colors.border,

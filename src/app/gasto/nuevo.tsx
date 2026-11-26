@@ -1,12 +1,14 @@
 import Avatar from '@/components/Avatar'
 import Encabezado from '@/components/Encabezado'
-import { formStyles } from '@/constants/formStyles'
-import { CategoriaKey, categorias, colors, radius } from '@/constants/theme'
+import SelectorFecha from '@/components/SelectorFecha'
+import { crearFormStyles } from '@/constants/formStyles'
+import { CategoriaKey, categorias, Colores, radius } from '@/constants/theme'
+import { useColors, useEstilos } from '@/lib/tema'
 import { crearGastoService } from '@/services/gastos'
-import { getContextoService } from '@/services/hogar'
+import { getContextoService, getProporcionesService } from '@/services/hogar'
 import { Contexto, TipoGasto } from '@/types'
 import { dividirGasto, ModoDivision, modosDivision } from '@/utils/division'
-import { formatCLP } from '@/utils/format'
+import { fechaConHoraActual, formatMonto, formatNumero, simboloMoneda } from '@/utils/format'
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
@@ -18,10 +20,13 @@ const sufijos: Record<ModoDivision, string> = {
     porcentajes: '%',
     exactos: '$',
     partes: 'partes',
+    sueldo: '%',
 }
 
-// Agregar un gasto manual: personal, o común dividido entre los miembros del hogar
 const GastoNuevoScreen = () => {
+    const colors = useColors()
+    const styles = useEstilos(crearEstilos)
+    const formStyles = useEstilos(crearFormStyles)
     const router = useRouter()
 
     const [contexto, setContexto] = useState<Contexto | null>(null)
@@ -29,6 +34,7 @@ const GastoNuevoScreen = () => {
     const [description, setDescription] = useState('')
     const [category, setCategory] = useState<CategoriaKey>('supermercado')
     const [type, setType] = useState<TipoGasto>('personal')
+    const [fecha, setFecha] = useState(new Date())
     const [pagador, setPagador] = useState('')
     const [modo, setModo] = useState<ModoDivision>('iguales')
     const [valores, setValores] = useState<Record<string, string>>({})
@@ -42,7 +48,6 @@ const GastoNuevoScreen = () => {
                 if (ctx !== null) {
                     setContexto(ctx)
                     setPagador(ctx.userId)
-                    // con hogar lo normal es registrar gastos comunes
                     setType(ctx.hogar !== null ? 'common' : 'personal')
                 }
             } catch (e: any) {
@@ -70,9 +75,16 @@ const GastoNuevoScreen = () => {
     const comun = type === 'common' && hogar !== null
     const division = dividirGasto(amount, modo, miembros.map((m) => m.id), valores, pagador)
 
-    const cambiarModo = (nuevo: ModoDivision) => {
+    const cambiarModo = async (nuevo: ModoDivision) => {
         setModo(nuevo)
         setValores({})
+        if (nuevo === 'sueldo' && hogar !== null) {
+            try {
+                setValores(await getProporcionesService(hogar.id))
+            } catch (e: any) {
+                alert(e.message ?? 'No pudimos calcular la división por sueldo')
+            }
+        }
     }
 
     const guardar = async () => {
@@ -98,6 +110,7 @@ const GastoNuevoScreen = () => {
                 category,
                 amount,
                 type: comun ? 'common' : 'personal',
+                date: fechaConHoraActual(fecha),
             }, comun ? division.divisiones : [])
             router.back()
         } catch (e: any) {
@@ -113,11 +126,11 @@ const GastoNuevoScreen = () => {
                     <Encabezado title="Gasto manual" />
 
                     <View style={styles.monto}>
-                        <Text style={styles.signo}>$</Text>
+                        <Text style={styles.signo}>{simboloMoneda()}</Text>
                         <TextInput
                             placeholder='0'
                             placeholderTextColor={colors.textMuted}
-                            value={amount > 0 ? formatCLP(amount).slice(1) : ''}
+                            value={amount > 0 ? formatNumero(amount) : ''}
                             onChangeText={setMonto}
                             keyboardType='number-pad'
                             autoFocus
@@ -133,6 +146,9 @@ const GastoNuevoScreen = () => {
                         onChangeText={setDescription}
                         style={formStyles.input}
                     />
+
+                    <Text style={formStyles.etiqueta}>Fecha</Text>
+                    <SelectorFecha fecha={fecha} onChange={setFecha} />
 
                     <Text style={formStyles.etiqueta}>Categoría</Text>
                     <View style={formStyles.opciones}>
@@ -206,7 +222,12 @@ const GastoNuevoScreen = () => {
                                         <View key={miembro.id} style={styles.fila}>
                                             <Avatar name={miembro.name} color={miembro.color} />
                                             <Text style={styles.nombre} numberOfLines={1}>{miembro.name}</Text>
-                                            {modo !== 'iguales' && (
+                                            {modo === 'sueldo' && (
+                                                <Text style={styles.sufijo}>
+                                                    {valores[miembro.id] ? `${Math.round(Number(valores[miembro.id]))}%` : 'Sin sueldo'}
+                                                </Text>
+                                            )}
+                                            {modo !== 'iguales' && modo !== 'sueldo' && (
                                                 <View style={styles.valor}>
                                                     <TextInput
                                                         placeholder='0'
@@ -219,7 +240,7 @@ const GastoNuevoScreen = () => {
                                                     <Text style={styles.sufijo}>{sufijos[modo]}</Text>
                                                 </View>
                                             )}
-                                            <Text style={styles.parte}>{formatCLP(parte ? parte.amount : 0)}</Text>
+                                            <Text style={styles.parte}>{formatMonto(parte ? parte.amount : 0)}</Text>
                                         </View>
                                     )
                                 })}
@@ -242,7 +263,7 @@ const GastoNuevoScreen = () => {
     )
 }
 
-const styles = StyleSheet.create({
+const crearEstilos = (colors: Colores) => StyleSheet.create({
     monto: {
         flexDirection: 'row',
         alignItems: 'center',

@@ -1,10 +1,11 @@
 import Card from '@/components/Card'
 import Chip from '@/components/Chip'
 import Donut from '@/components/Donut'
-import { CategoriaKey, categorias, colors, radius } from '@/constants/theme'
+import { CategoriaKey, categorias, Colores, radius } from '@/constants/theme'
+import { useColors, useEstilos } from '@/lib/tema'
 import { Contexto, Gasto } from '@/types'
 import { gastosDelMes, miParte, resumenMes } from '@/utils/calculos'
-import { formatCLP, formatFechaRelativa, nombreMes } from '@/utils/format'
+import { formatMonto, formatFechaRelativa, nombreMes } from '@/utils/format'
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
 import { StyleSheet, Text, View } from 'react-native'
@@ -15,6 +16,8 @@ type Props = {
 }
 
 const VistaMisGastos = ({ contexto, gastos }: Props) => {
+    const colors = useColors()
+    const styles = useEstilos(crearEstilos)
     const router = useRouter()
     const { userId, perfil } = contexto
 
@@ -29,7 +32,7 @@ const VistaMisGastos = ({ contexto, gastos }: Props) => {
     const porcentaje = presupuesto > 0 ? Math.round((resumen.total / presupuesto) * 100) : 0
     const disponible = presupuesto - resumen.total
 
-    // Comparación con el mes anterior
+    //Mes anterior
     const variacion = anterior.total > 0 ? Math.round(((resumen.total - anterior.total) / anterior.total) * 100) : null
 
     const porCategoria = (Object.keys(categorias) as CategoriaKey[])
@@ -37,36 +40,36 @@ const VistaMisGastos = ({ contexto, gastos }: Props) => {
         .filter((categoria) => categoria.value > 0)
         .sort((a, b) => b.value - a.value)
 
-    // Últimos gastos en los que el usuario tiene una parte
+    //Últimos gastos
     const ultimos = gastos.filter((g) => miParte(g, userId) > 0).slice(0, 5)
 
     return (
         <View style={styles.contenedor}>
             <View style={styles.resumen}>
                 <Text style={styles.resumenLabel}>Gastaste este mes</Text>
-                <Text style={styles.resumenMonto}>{formatCLP(resumen.total)}</Text>
+                <Text style={styles.resumenMonto}>{formatMonto(resumen.total)}</Text>
 
                 <View style={styles.barra}>
                     <View style={[styles.barraAvance, { width: `${Math.min(porcentaje, 100)}%` }]} />
                 </View>
                 <View style={styles.entre}>
-                    <Text style={styles.resumenFuerte}>{formatCLP(resumen.total)} de {formatCLP(presupuesto)}</Text>
+                    <Text style={styles.resumenFuerte}>{formatMonto(resumen.total)} de {formatMonto(presupuesto)}</Text>
                     <Text style={styles.resumenFuerte}>{porcentaje}%</Text>
                 </View>
                 <Text style={styles.resumenTexto}>
                     {disponible >= 0
-                        ? `Te quedan ${formatCLP(disponible)} para ${diasQueQuedan} días`
-                        : `Te pasaste por ${formatCLP(-disponible)} de tu presupuesto`}
+                        ? `Te quedan ${formatMonto(disponible)} para ${diasQueQuedan} días`
+                        : `Te pasaste por ${formatMonto(-disponible)} de tu presupuesto`}
                 </Text>
 
                 <View style={styles.cajas}>
                     <View style={styles.caja}>
                         <Text style={styles.cajaLabel}>Personales</Text>
-                        <Text style={styles.cajaMonto}>{formatCLP(resumen.personales)}</Text>
+                        <Text style={styles.cajaMonto}>{formatMonto(resumen.personales)}</Text>
                     </View>
                     <View style={styles.caja}>
                         <Text style={styles.cajaLabel}>Tu parte de lo común</Text>
-                        <Text style={styles.cajaMonto}>{formatCLP(resumen.comunes)}</Text>
+                        <Text style={styles.cajaMonto}>{formatMonto(resumen.comunes)}</Text>
                     </View>
                 </View>
 
@@ -86,13 +89,13 @@ const VistaMisGastos = ({ contexto, gastos }: Props) => {
                 {porCategoria.length === 0
                     ? <Text style={styles.vacio}>Aún no tienes gastos este mes</Text>
                     : <View style={styles.categorias}>
-                        <Donut data={porCategoria} label="Total" total={formatCLP(resumen.total)} />
+                        <Donut data={porCategoria} label="Total" total={formatMonto(resumen.total)} />
                         <View style={{ flex: 1, gap: 6 }}>
                             {porCategoria.map((categoria) => (
                                 <View key={categoria.key} style={styles.leyenda}>
                                     <View style={[styles.punto, { backgroundColor: categoria.color }]} />
                                     <Text style={styles.leyendaTexto} numberOfLines={1}>{categoria.label}</Text>
-                                    <Text style={styles.leyendaMonto}>{formatCLP(categoria.value)}</Text>
+                                    <Text style={styles.leyendaMonto}>{formatMonto(categoria.value)}</Text>
                                 </View>
                             ))}
                         </View>
@@ -118,7 +121,7 @@ const VistaMisGastos = ({ contexto, gastos }: Props) => {
                                 <Text style={styles.filaDetalle}>{formatFechaRelativa(gasto.date)}</Text>
                             </View>
                             <View style={{ alignItems: 'flex-end', gap: 3 }}>
-                                <Text style={styles.filaMonto}>{formatCLP(miParte(gasto, userId))}</Text>
+                                <Text style={styles.filaMonto}>{formatMonto(miParte(gasto, userId))}</Text>
                                 <Chip
                                     label={comun ? 'Común' : 'Personal'}
                                     color={comun ? colors.primary : colors.accent}
@@ -132,7 +135,7 @@ const VistaMisGastos = ({ contexto, gastos }: Props) => {
     )
 }
 
-const styles = StyleSheet.create({
+const crearEstilos = (colors: Colores) => StyleSheet.create({
     contenedor: {
         gap: 12,
     },

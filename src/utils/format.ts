@@ -1,17 +1,48 @@
-import { colors } from '@/constants/theme'
+import { Colores } from '@/constants/theme'
+import { Moneda, Unidad } from '@/types'
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 const MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 
-// $12.990 (pesos chilenos, sin decimales)
-export const formatCLP = (monto: number) => {
-    const texto = Math.abs(Math.round(monto)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-    return (monto < 0 ? '-$' : '$') + texto
+//Montos
+export const monedas: Record<Moneda, { simbolo: string, separador: string, label: string }> = {
+    CLP: { simbolo: '$', separador: '.', label: 'Peso chileno' },
+    USD: { simbolo: 'US$', separador: ',', label: 'Dólar' },
+    EUR: { simbolo: '€', separador: '.', label: 'Euro' },
+    MXN: { simbolo: 'MX$', separador: ',', label: 'Peso mexicano' },
+    ARS: { simbolo: 'AR$', separador: '.', label: 'Peso argentino' },
+    PEN: { simbolo: 'S/', separador: ',', label: 'Sol peruano' },
+    COP: { simbolo: 'COL$', separador: '.', label: 'Peso colombiano' },
 }
+
+let monedaActual: Moneda = 'CLP'
+
+export const setMoneda = (moneda: Moneda) => {
+    monedaActual = moneda
+}
+
+export const formatNumero = (monto: number) =>
+    Math.abs(Math.round(monto)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, monedas[monedaActual].separador)
+
+export const simboloMoneda = () => monedas[monedaActual].simbolo
+
+export const formatMonto = (monto: number) =>
+    (monto < 0 ? '-' : '') + simboloMoneda() + formatNumero(monto)
+
+//Cantidades
+export const unidades: Unidad[] = ['un', 'lt', 'kg']
+
+export const formatCantidad = (cantidad: number) =>
+    (Math.round(cantidad * 100) / 100).toString().replace('.', ',')
 
 const dosDigitos = (n: number) => n.toString().padStart(2, '0')
 
-// Las fechas 'YYYY-MM-DD' se leen como fecha local (new Date las tomaría como UTC)
+//Fechas
+export const fechaConHoraActual = (dia: Date) => {
+    const ahora = new Date()
+    return new Date(dia.getFullYear(), dia.getMonth(), dia.getDate(), ahora.getHours(), ahora.getMinutes(), ahora.getSeconds()).toISOString()
+}
+
 export const parseFecha = (fecha: string) => {
     const [anio, mes, dia] = fecha.split('-').map(Number)
     return new Date(anio, mes - 1, dia)
@@ -25,16 +56,13 @@ const inicioDelDia = (fecha: Date) => new Date(fecha.getFullYear(), fecha.getMon
 const diasEntre = (desde: Date, hasta: Date) =>
     Math.round((inicioDelDia(hasta).getTime() - inicioDelDia(desde).getTime()) / 86400000)
 
-// Días que faltan para una fecha 'YYYY-MM-DD' (negativo si ya pasó)
 export const diasRestantes = (fecha: string) => diasEntre(new Date(), parseFecha(fecha))
 
-// 05 sep
 export const formatDiaMes = (fecha: string) => {
     const d = parseFecha(fecha)
     return `${dosDigitos(d.getDate())} ${MESES[d.getMonth()]}`
 }
 
-// Hoy, 10:24 · Ayer, 18:40 · 05 sep
 export const formatFechaRelativa = (fechaISO: string) => {
     const fecha = new Date(fechaISO)
     const hora = `${dosDigitos(fecha.getHours())}:${dosDigitos(fecha.getMinutes())}`
@@ -44,7 +72,6 @@ export const formatFechaRelativa = (fechaISO: string) => {
     return `${dosDigitos(fecha.getDate())} ${MESES[fecha.getMonth()]}`
 }
 
-// Hoy · Ayer · 05 de septiembre (para agrupar por día)
 export const formatDia = (fechaISO: string) => {
     const fecha = new Date(fechaISO)
     const dias = diasEntre(fecha, new Date())
@@ -64,12 +91,10 @@ export const textoVencimiento = (fecha: string | null) => {
     return `Quedan ${dias} días`
 }
 
-// Rojo: vencido o 2 días o menos · Amarillo: hasta 4 días · Verde: el resto
-export const colorVencimiento = (fecha: string) => {
+//Vencimientos
+export const colorVencimiento = (fecha: string, colors: Colores) => {
     const dias = diasRestantes(fecha)
     if (dias <= 2) return { fondo: colors.dangerSoft, texto: colors.danger }
     if (dias <= 4) return { fondo: colors.warningSoft, texto: colors.warning }
     return { fondo: colors.successSoft, texto: colors.success }
 }
-
-export const proximamente = () => alert('Próximamente')

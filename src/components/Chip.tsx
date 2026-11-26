@@ -6,7 +6,6 @@ type Props = {
     background: string
 }
 
-// Etiqueta pequeña de estado: Pagada, Pendiente, Común, Personal...
 const Chip = ({ label, color, background }: Props) => {
     return (
         <View style={[styles.chip, { backgroundColor: background }]}>
